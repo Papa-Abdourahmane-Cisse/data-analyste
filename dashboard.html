@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Data Explorer — Pipeline Analyste</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Sora:wght@300;400;500;600&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f4f2ed;--surface:#fff;--surface2:#eeeae2;--border:#ddd9d0;--border2:#ccc8be;
+  --text:#1a1916;--text2:#6b6860;--text3:#a09d98;
+  --accent:#2a5c45;--accent-l:#e4f0ea;--accent-m:#4a8c6a;
+  --danger:#c0392b;--danger-l:#fdedec;--warn:#d68910;--warn-l:#fef9e7;
+  --ok:#1e8449;--ok-l:#eafaf1;--info:#1a5276;--info-l:#eaf2fb;
+  --font:'Sora',sans-serif;--mono:'DM Mono',monospace;--r:12px;--r2:7px
+}
+body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:14px;line-height:1.6;min-height:100vh}
+.app{max-width:1040px;margin:0 auto;padding:2rem 1.5rem}
+.header{display:flex;align-items:center;gap:14px;margin-bottom:1.75rem;padding-bottom:1.25rem;border-bottom:1.5px solid var(--border)}
+.logo{width:40px;height:40px;background:var(--accent);border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.logo svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.header h1{font-size:19px;font-weight:600;letter-spacing:-.4px}
+.header p{font-size:12px;color:var(--text2);margin-top:2px}
+.api-badge{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:11px;font-family:var(--mono);background:var(--surface);border:1px solid var(--border);padding:4px 10px;border-radius:20px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--border2)}
+.dot.ok{background:#27ae60;animation:pulse 2s infinite}.dot.err{background:var(--danger)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.main-nav{display:flex;gap:4px;margin-bottom:1.5rem;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:4px}
+.nav-btn{flex:1;padding:.55rem .5rem;font-size:12px;font-weight:500;font-family:var(--font);border:none;background:none;cursor:pointer;border-radius:8px;color:var(--text2);transition:all .15s;display:flex;align-items:center;justify-content:center;gap:6px}
+.nav-btn.active{background:var(--accent);color:#fff}
+.nav-btn:hover:not(.active){background:var(--surface2);color:var(--text)}
+.nav-section{display:none}.nav-section.active{display:block}
+.upload-zone{border:2px dashed var(--border2);border-radius:var(--r);padding:2.5rem 2rem;text-align:center;cursor:pointer;transition:all .2s;background:var(--surface);position:relative;overflow:hidden}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--accent);background:var(--accent-l)}
+.upload-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.upload-icon{width:48px;height:48px;margin:0 auto 14px;background:var(--surface2);border-radius:12px;display:flex;align-items:center;justify-content:center}
+.upload-icon svg{width:24px;height:24px;stroke:var(--text2);fill:none;stroke-width:1.8;stroke-linecap:round}
+.upload-title{font-size:15px;font-weight:500;margin-bottom:5px}
+.upload-sub{font-size:12px;color:var(--text2);margin-bottom:14px}
+.formats{display:flex;flex-wrap:wrap;justify-content:center;gap:5px}
+.fmt{font-size:10px;font-family:var(--mono);background:var(--surface2);border:1px solid var(--border);padding:2px 8px;border-radius:4px;color:var(--text2)}
+.status{padding:.65rem 1rem;border-radius:var(--r2);font-size:12px;margin:10px 0;display:none;align-items:center;gap:8px}
+.status.loading{display:flex;background:var(--warn-l);border:1px solid #f9e79f;color:var(--warn)}
+.status.ok{display:flex;background:var(--ok-l);border:1px solid #a9dfbf;color:var(--ok)}
+.status.err{display:flex;background:var(--danger-l);border:1px solid #f1948a;color:var(--danger)}
+.spinner{width:14px;height:14px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:spin .8s linear infinite;flex-shrink:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;margin-bottom:1.1rem}
+.panel-head{padding:.8rem 1.25rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:var(--surface2)}
+.panel-title{font-size:11px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:var(--text2)}
+.panel-sub{font-size:11px;color:var(--text3);font-family:var(--mono)}
+.panel-body{padding:1.25rem}
+.meta-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.meta-card{background:var(--surface2);border-radius:var(--r2);padding:1rem;text-align:center}
+.meta-val{font-size:26px;font-weight:600;font-family:var(--mono);color:var(--accent)}
+.meta-val.warn{color:var(--warn)}.meta-val.danger{color:var(--danger)}.meta-val.ok{color:var(--ok)}
+.meta-lbl{font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-top:3px}
+.col-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.col-card{border:1px solid var(--border);border-radius:var(--r2);padding:.7rem .9rem}
+.col-name{font-size:11px;font-family:var(--mono);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:5px}
+.col-type{font-size:10px;padding:1px 7px;border-radius:3px;display:inline-block;font-family:var(--mono)}
+.type-int{background:#dbeafe;color:#1e40af}.type-float{background:#ede9fe;color:#5b21b6}.type-obj{background:#fef3c7;color:#92400e}.type-date{background:#d1fae5;color:#065f46}
+.col-stats{font-size:10px;color:var(--text3);margin-top:3px;font-family:var(--mono)}.col-miss{font-size:10px;color:var(--danger);margin-top:3px}
+.tab-bar{display:flex;border-bottom:1px solid var(--border);margin-bottom:1.25rem;overflow-x:auto;gap:0}
+.tab{padding:.6rem 1.1rem;font-size:12px;font-weight:500;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;color:var(--text2);white-space:nowrap;transition:all .15s}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}.tab:hover{color:var(--text)}
+.tab-content{display:none}.tab-content.active{display:block}
+.scroll-wrap{overflow-x:auto}.preview-wrap{max-height:280px;overflow-y:auto}
+table{width:100%;border-collapse:collapse;font-size:12px}
+table th{text-align:left;padding:6px 10px;background:var(--surface2);color:var(--text2);font-size:10px;text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid var(--border);white-space:nowrap;position:sticky;top:0}
+table td{padding:5px 10px;border-bottom:1px solid var(--border);color:var(--text);white-space:nowrap}
+table tr:last-child td{border:none}
+table tr:hover td{background:var(--accent-l)}
+.null-val{color:var(--text3);font-style:italic;font-family:var(--mono);font-size:11px}
+.num-val{font-family:var(--mono);color:#1a5276}
+.chart-wrap{position:relative;width:100%;height:260px}
+.col-select{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.col-select label{font-size:12px;color:var(--text2)}
+.col-select select{font-size:12px;padding:5px 10px;border:1px solid var(--border);border-radius:var(--r2);background:var(--surface);color:var(--text);font-family:var(--font);cursor:pointer}
+.miss-row{display:flex;align-items:center;gap:10px;padding:5px 0;border-bottom:1px solid var(--border)}
+.miss-row:last-child{border:none}.miss-name{font-size:11px;font-family:var(--mono);min-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.miss-bar-bg{flex:1;height:7px;background:var(--surface2);border-radius:4px;overflow:hidden}
+.miss-bar-fill{height:100%;background:var(--danger);border-radius:4px;transition:width .5s}
+.miss-pct{font-size:11px;font-family:var(--mono);color:var(--danger);min-width:75px;text-align:right}
+.corr-scroll{overflow-x:auto}.corr-table{border-collapse:collapse;font-family:var(--mono);font-size:11px}
+.corr-table th{padding:6px 10px;background:var(--surface2);border:1px solid var(--border);color:var(--text2);white-space:nowrap;font-size:10px}
+.corr-table td{padding:6px 10px;border:1px solid var(--border);text-align:center;font-weight:500;min-width:60px}
+.diag-section{margin-bottom:1.25rem}
+.diag-section h3{font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:.75rem;padding-bottom:.4rem;border-bottom:1px solid var(--border)}
+.diag-card{border:1px solid var(--border);border-radius:var(--r2);padding:.9rem 1rem;margin-bottom:.6rem;display:grid;grid-template-columns:1fr 1fr;gap:.5rem .75rem}
+.diag-card.warn{border-left:3px solid var(--warn);background:var(--warn-l)}
+.diag-card.danger{border-left:3px solid var(--danger);background:var(--danger-l)}
+.diag-card.info{border-left:3px solid var(--info);background:var(--info-l)}
+.diag-label{font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.4px;font-weight:600}
+.diag-value{font-size:12px;font-family:var(--mono);color:var(--text)}
+.diag-justif{grid-column:1/-1;font-size:11px;color:var(--text2);background:rgba(0,0,0,.03);padding:.5rem .75rem;border-radius:5px;margin-top:.25rem;font-style:italic}
+.tech-badge{display:inline-block;background:var(--accent-l);color:var(--accent);font-size:10px;font-family:var(--mono);padding:2px 8px;border-radius:4px;font-weight:500;border:1px solid #b2d5c4}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:.65rem 1.4rem;border-radius:var(--r2);font-size:13px;font-weight:500;font-family:var(--font);cursor:pointer;transition:all .15s;border:none}
+.btn-primary{background:var(--accent);color:#fff}.btn-primary:hover{background:var(--accent-m)}.btn-primary:disabled{opacity:.5;cursor:default}
+.btn-outline{background:var(--surface);color:var(--accent);border:1.5px solid var(--accent)}.btn-outline:hover{background:var(--accent-l)}
+.btn-row{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem}
+.journal-table{width:100%;border-collapse:collapse;font-size:11px}
+.journal-table th{padding:6px 10px;background:var(--surface2);color:var(--text2);font-size:10px;text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid var(--border);text-align:left}
+.journal-table td{padding:6px 10px;border-bottom:1px solid var(--border);vertical-align:top}
+.journal-table tr:last-child td{border:none}.journal-table tr:hover td{background:var(--accent-l)}
+.impact-badge{font-size:10px;font-family:var(--mono);background:var(--ok-l);color:var(--ok);padding:1px 6px;border-radius:3px;border:1px solid #a9dfbf}
+.rapport-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1.25rem}
+.rapport-card{border:1.5px solid var(--border);border-radius:var(--r2);padding:1.1rem;cursor:pointer;transition:all .15s;background:var(--surface)}
+.rapport-card:hover{border-color:var(--accent-m);background:var(--accent-l)}
+.rapport-card.selected{border-color:var(--accent);border-width:2px;background:var(--accent-l)}
+.rapport-card h4{font-size:13px;font-weight:500;margin-bottom:5px}
+.rapport-card p{font-size:11px;color:var(--text2)}
+.rapport-result{background:var(--ok-l);border:1px solid #a9dfbf;border-radius:var(--r);padding:1.25rem;display:none;margin-top:1rem}
+.empty{text-align:center;padding:2.5rem;color:var(--text3);font-size:13px}
+@media(max-width:600px){.meta-grid{grid-template-columns:repeat(2,1fr)}.app{padding:1rem}.main-nav{flex-wrap:wrap}.rapport-grid{grid-template-columns:1fr}.diag-card{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+
+<div class="header">
+  <div class="logo">
+    <svg viewBox="0 0 22 22"><polyline points="2,17 7,10 12,13 18,5"/><circle cx="18" cy="5" r="2" fill="#fff" stroke="none"/></svg>
+  </div>
+  <div><h1>Data Explorer</h1><p>Pipeline Data Analyste — Exploration · Correction · Rapport</p></div>
+  <div class="api-badge"><div class="dot" id="apiDot"></div><span id="apiLabel">Vérification...</span></div>
+</div>
+
+<div class="upload-zone" id="dropZone">
+  <input type="file" id="fileInput" accept=".csv,.xls,.xlsx,.dta,.sav,.parquet,.json">
+  <div class="upload-icon"><svg viewBox="0 0 24 24"><polyline points="12,17 12,4"/><polyline points="7,9 12,4 17,9"/><rect x="3" y="17" width="18" height="4" rx="2"/></svg></div>
+  <div class="upload-title">Déposez votre fichier ou cliquez pour importer</div>
+  <div class="upload-sub">Glisser-déposer ou sélectionner un fichier</div>
+  <div class="formats">
+    <span class="fmt">.csv</span><span class="fmt">.xlsx</span><span class="fmt">.xls</span>
+    <span class="fmt">.dta Stata</span><span class="fmt">.sav SPSS</span><span class="fmt">.parquet</span><span class="fmt">.json</span>
+  </div>
+</div>
+<div id="statusBox"></div>
+
+<nav class="main-nav" id="mainNav" style="display:none">
+  <button class="nav-btn active" onclick="goTo('exploration')">Exploration</button>
+  <button class="nav-btn" onclick="goTo('correction')">Correction</button>
+  <button class="nav-btn" onclick="goTo('rapport')">Rapport PDF</button>
+</nav>
+
+<!-- EXPLORATION -->
+<div class="nav-section active" id="sec-exploration">
+  <div id="exploContent" style="display:none">
+    <div class="panel">
+      <div class="panel-head"><span class="panel-title">Vue d'ensemble</span><span class="panel-sub" id="fileName"></span></div>
+      <div class="panel-body">
+        <div class="meta-grid">
+          <div class="meta-card"><div class="meta-val" id="mRows">—</div><div class="meta-lbl">Lignes</div></div>
+          <div class="meta-card"><div class="meta-val" id="mCols">—</div><div class="meta-lbl">Colonnes</div></div>
+          <div class="meta-card"><div class="meta-val" id="mMiss">—</div><div class="meta-lbl">Val. manquantes</div></div>
+          <div class="meta-card"><div class="meta-val" id="mNum">—</div><div class="meta-lbl">Cols. numériques</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><span class="panel-title">Colonnes</span></div>
+      <div class="panel-body"><div class="col-grid" id="colGrid"></div></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><span class="panel-title">Analyse</span></div>
+      <div class="panel-body">
+        <div class="tab-bar">
+          <div class="tab active" data-tab="preview">Aperçu</div>
+          <div class="tab" data-tab="stats">Statistiques</div>
+          <div class="tab" data-tab="distrib">Distribution</div>
+          <div class="tab" data-tab="missing">Valeurs manquantes</div>
+          <div class="tab" data-tab="corr">Corrélation</div>
+        </div>
+        <div class="tab-content active" id="tab-preview"><div class="preview-wrap scroll-wrap"><table id="previewTable"></table></div></div>
+        <div class="tab-content" id="tab-stats"><div class="scroll-wrap"><table id="statsTable"></table></div></div>
+        <div class="tab-content" id="tab-distrib">
+          <div class="col-select">
+            <label>Colonne :</label><select id="distribCol" onchange="drawDistrib()"></select>
+            <label>Type :</label>
+            <select id="chartType" onchange="drawDistrib()"><option value="bar">Histogramme</option><option value="line">Courbe</option></select>
+          </div>
+          <div class="chart-wrap"><canvas id="distribChart"></canvas></div>
+        </div>
+        <div class="tab-content" id="tab-missing"><div id="missingPanel"></div></div>
+        <div class="tab-content" id="tab-corr"><div id="corrPanel"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CORRECTION -->
+<div class="nav-section" id="sec-correction">
+  <div id="corrContent" style="display:none">
+    <div class="panel">
+      <div class="panel-head"><span class="panel-title">Diagnostic automatique</span><span class="panel-sub">Problèmes détectés + techniques recommandées</span></div>
+      <div class="panel-body" id="diagBody"><div class="empty">Chargement...</div></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><span class="panel-title">Appliquer les corrections</span></div>
+      <div class="panel-body">
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="appliquerCorrection()">Appliquer toutes les corrections</button>
+          <button class="btn btn-outline" id="btnDl" onclick="telechargerCSV()" style="display:none">Télécharger CSV corrigé</button>
+        </div>
+        <div id="corrStatus"></div>
+        <div id="journalWrap" style="display:none">
+          <div style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:.75rem">Journal des actions</div>
+          <div class="scroll-wrap"><table class="journal-table" id="journalTable"></table></div>
+          <div style="margin-top:1.25rem;font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:.75rem">Aperçu après correction</div>
+          <div class="preview-wrap scroll-wrap"><table id="previewCorrige"></table></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="corrEmpty" class="empty">Importez un fichier pour accéder à la correction.</div>
+</div>
+
+<!-- RAPPORT -->
+<div class="nav-section" id="sec-rapport">
+  <div id="rapportContent" style="display:none">
+    <div class="panel">
+      <div class="panel-head"><span class="panel-title">Générer un rapport PDF</span><span class="panel-sub" id="rapportFileName"></span></div>
+      <div class="panel-body">
+        <p style="font-size:13px;color:var(--text2);margin-bottom:1.25rem">Sélectionnez le type de rapport à générer :</p>
+        <div class="rapport-grid">
+          <div class="rapport-card selected" id="rcard-exploratoire" onclick="selectRapport('exploratoire')">
+            <h4>Rapport exploratoire complet</h4>
+            <p>Statistiques descriptives, histogrammes des variables numériques, matrice de corrélation et analyse des valeurs manquantes — PDF multi-pages.</p>
+          </div>
+          <div class="rapport-card" id="rcard-corrige" onclick="selectRapport('corrige')">
+            <h4>Rapport données corrigées</h4>
+            <p>Rapport sur les données après correction automatique. Inclut le journal des actions appliquées (outliers, manquants, doublons).</p>
+          </div>
+        </div>
+        <div style="margin-bottom:1rem">
+          <label style="font-size:12px;color:var(--text2);display:block;margin-bottom:6px">Titre du rapport :</label>
+          <input type="text" id="rapportTitre" value="Rapport d'Analyse" style="width:100%;font-size:13px;padding:8px 12px;border:1px solid var(--border);border-radius:var(--r2);font-family:var(--font);background:var(--surface);color:var(--text)">
+        </div>
+        <button class="btn btn-primary" id="btnRapport" onclick="genererRapport()" style="width:100%;justify-content:center;padding:.85rem">Générer et télécharger le rapport PDF</button>
+        <div class="rapport-result" id="rapportResult">
+          <div style="font-size:14px;font-weight:500;color:var(--ok);margin-bottom:.35rem">Rapport téléchargé avec succès</div>
+          <div style="font-size:12px;color:var(--text2)" id="rapportResultInfo"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="rapportEmpty" class="empty">Importez un fichier pour générer un rapport.</div>
+</div>
+
+</div>
+<script>
+const API='http://localhost:8000';
+let G=null,distribChart=null,selectedRapport='exploratoire',currentFile=null;
+const $=id=>document.getElementById(id);
+const fmt=(v,d=2)=>{const n=parseFloat(v);return isNaN(n)?v:n.toLocaleString('fr-FR',{maximumFractionDigits:d})};
+
+async function checkAPI(){
+  try{const r=await fetch(API+'/health',{signal:AbortSignal.timeout(3000)});
+    if(r.ok){$('apiDot').className='dot ok';$('apiLabel').textContent='API connectée';}else throw 0;
+  }catch{$('apiDot').className='dot err';$('apiLabel').textContent='API hors ligne';}
+}
+checkAPI();
+
+function showStatus(msg,type,el='statusBox'){
+  const b=$(el);b.className='status '+type;
+  b.innerHTML=(type==='loading'?'<div class="spinner"></div>':'')+'<span>'+msg+'</span>';
+}
+
+function goTo(section){
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  event.currentTarget.classList.add('active');
+  document.querySelectorAll('.nav-section').forEach(s=>s.classList.remove('active'));
+  $('sec-'+section).classList.add('active');
+  if(section==='correction'&&G)renderDiagnostic();
+  if(section==='rapport'&&G){$('rapportContent').style.display='block';$('rapportEmpty').style.display='none';$('rapportFileName').textContent=G.filename;}
+}
+
+document.querySelectorAll('.tab').forEach(t=>{
+  t.addEventListener('click',()=>{
+    t.closest('.tab-bar').querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    const pb=t.closest('.panel-body');
+    pb.querySelectorAll('.tab-content').forEach(x=>x.classList.remove('active'));
+    $('tab-'+t.dataset.tab).classList.add('active');
+    if(t.dataset.tab==='distrib')drawDistrib();
+    if(t.dataset.tab==='corr')renderCorr();
+  });
+});
+
+const dz=$('dropZone');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drag')});
+dz.addEventListener('dragleave',()=>dz.classList.remove('drag'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('drag');if(e.dataTransfer.files[0])processFile(e.dataTransfer.files[0])});
+$('fileInput').addEventListener('change',e=>{if(e.target.files[0])processFile(e.target.files[0])});
+
+async function processFile(file){
+  currentFile=file;
+  showStatus('Chargement de "'+file.name+'"…','loading');
+  try{
+    const fd1=new FormData();fd1.append('file',file);
+    const r1=await fetch(API+'/collecte/fichier',{method:'POST',body:fd1});
+    if(!r1.ok){const e=await r1.json();throw new Error(e.detail||r1.statusText);}
+    const collecte=await r1.json();
+
+    showStatus('Analyse exploratoire…','loading');
+    const fd2=new FormData();fd2.append('file',file);
+    const r2=await fetch(API+'/analyse/exploratoire',{method:'POST',body:fd2});
+    if(!r2.ok){const e=await r2.json();throw new Error(e.detail||r2.statusText);}
+    const analyse=(await r2.json()).result;
+
+    showStatus('Diagnostic qualité…','loading');
+    const fd3=new FormData();fd3.append('file',file);
+    const r3=await fetch(API+'/nettoyage/diagnostic',{method:'POST',body:fd3});
+    if(!r3.ok){const e=await r3.json();throw new Error(e.detail||r3.statusText);}
+    const diagnostic=(await r3.json()).diagnostic;
+
+    G={collecte,analyse,diagnostic,filename:file.name};
+    renderAll();
+    $('mainNav').style.display='flex';
+    $('exploContent').style.display='block';
+    $('corrContent').style.display='none';$('corrEmpty').style.display='block';
+    showStatus(collecte.nb_lignes.toLocaleString()+' lignes x '+collecte.nb_colonnes+' colonnes — OK','ok');
+    setTimeout(()=>{$('statusBox').className='status';},4000);
+  }catch(err){showStatus('Erreur : '+err.message,'err');}
+}
+
+function renderAll(){
+  const{collecte,analyse}=G;
+  $('fileName').textContent=G.filename;
+  const totalMiss=Object.values(analyse.valeurs_manquantes).reduce((a,b)=>a+b,0);
+  const numCols=Object.values(analyse.types_colonnes).filter(t=>t.includes('int')||t.includes('float')).length;
+  $('mRows').textContent=collecte.nb_lignes.toLocaleString();
+  $('mCols').textContent=collecte.nb_colonnes;
+  const me=$('mMiss');me.textContent=totalMiss;me.className='meta-val '+(totalMiss>0?'warn':'ok');
+  $('mNum').textContent=numCols;
+  renderColCards();renderPreview(collecte.apercu,'previewTable');renderStats();renderMissing();populateDistribSelect();
+}
+
+function renderColCards(){
+  const{analyse}=G;const grid=$('colGrid');grid.innerHTML='';
+  for(const[col,typ]of Object.entries(analyse.types_colonnes)){
+    const miss=analyse.valeurs_manquantes[col]||0;
+    const stats=analyse.statistiques[col]||{};
+    const cls=typ.includes('int')?'type-int':typ.includes('float')?'type-float':typ.includes('date')?'type-date':'type-obj';
+    const lbl=typ.includes('int')?'entier':typ.includes('float')?'décimal':typ.includes('date')?'date':'texte';
+    const sh=stats.mean!==undefined?'<div class="col-stats">moy: '+fmt(stats.mean)+'</div><div class="col-stats">min '+fmt(stats.min)+' / max '+fmt(stats.max)+'</div>':'';
+    const card=document.createElement('div');card.className='col-card';
+    card.innerHTML='<div class="col-name" title="'+col+'">'+col+'</div><span class="col-type '+cls+'">'+lbl+'</span>'+(miss>0?'<div class="col-miss">'+miss+' manquants</div>':'')+sh;
+    grid.appendChild(card);
+  }
+}
+
+function renderPreview(rows,tableId){
+  if(!rows||!rows.length){$(tableId).innerHTML='<tr><td class="empty">Aucune donnée</td></tr>';return;}
+  const cols=Object.keys(rows[0]);
+  let html='<thead><tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>';
+  rows.forEach(row=>{
+    html+='<tr>'+cols.map(c=>{const v=row[c];if(v===null||v===undefined)return'<td><span class="null-val">null</span></td>';const n=parseFloat(v);return isNaN(n)?'<td>'+v+'</td>':'<td class="num-val">'+fmt(v,3)+'</td>';}).join('')+'</tr>';
+  });
+  $(tableId).innerHTML=html+'</tbody>';
+}
+
+function renderStats(){
+  const stats=G.analyse.statistiques;const cols=Object.keys(stats);
+  if(!cols.length){$('statsTable').innerHTML='<tr><td class="empty">Aucune colonne numérique</td></tr>';return;}
+  const keys=['count','mean','std','min','25%','50%','75%','max'];
+  let html='<thead><tr><th>Stat.</th>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>';
+  keys.forEach(k=>{
+    html+='<tr><td style="color:var(--text2);font-size:10px;text-transform:uppercase;font-family:var(--mono)">'+k+'</td>';
+    cols.forEach(c=>{const v=stats[c][k];html+=(v===undefined||v===null||v==='')?'<td style="color:var(--text3)">—</td>':'<td class="num-val">'+fmt(v,3)+'</td>';});
+    html+='</tr>';
+  });
+  $('statsTable').innerHTML=html+'</tbody>';
+}
+
+function renderMissing(){
+  const{valeurs_manquantes}=G.analyse;const n=G.collecte.nb_lignes;
+  const hm=Object.entries(valeurs_manquantes).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
+  if(!hm.length){$('missingPanel').innerHTML='<div class="empty">Aucune valeur manquante</div>';return;}
+  $('missingPanel').innerHTML=hm.map(([col,count])=>{const pct=(count/n*100).toFixed(1);return'<div class="miss-row"><span class="miss-name" title="'+col+'">'+col+'</span><div class="miss-bar-bg"><div class="miss-bar-fill" style="width:'+pct+'%"></div></div><span class="miss-pct">'+count+' ('+pct+'%)</span></div>';}).join('');
+}
+
+function populateDistribSelect(){
+  const types=G.analyse.types_colonnes;const sel=$('distribCol');sel.innerHTML='';
+  Object.keys(types).forEach(c=>{if(types[c].includes('int')||types[c].includes('float')){const o=document.createElement('option');o.value=c;o.textContent=c;sel.appendChild(o);}});
+  if(sel.options.length)drawDistrib();
+}
+function drawDistrib(){
+  if(!G)return;const col=$('distribCol').value,type=$('chartType').value;
+  const stats=G.analyse.statistiques[col];const apercu=G.collecte.apercu;
+  if(!stats||!col)return;
+  if(distribChart){distribChart.destroy();distribChart=null;}
+  const rv=apercu.map(r=>r[col]).filter(v=>v!==null&&v!==undefined);
+  let labels,data;
+  if(rv.length>0){
+    const mn=Math.min(...rv),mx=Math.max(...rv);const bins=Math.min(15,rv.length);const step=(mx-mn)/bins||1;
+    const counts=new Array(bins).fill(0);rv.forEach(v=>{const i=Math.min(Math.floor((v-mn)/step),bins-1);counts[i]++;});
+    labels=counts.map((_,i)=>(mn+i*step).toFixed(1));data=counts;
+  }else{
+    const mn=parseFloat(stats.min),mx=parseFloat(stats.max),mean=parseFloat(stats.mean),std=parseFloat(stats.std)||1;
+    const bins=15;const step=(mx-mn)/bins||1;labels=[];data=[];
+    for(let i=0;i<bins;i++){const x=mn+i*step;labels.push(x.toFixed(1));const z=(x+step/2-mean)/std;data.push(Math.max(0,Math.round(parseFloat(stats.count)*(1/(std*Math.sqrt(2*Math.PI)))*Math.exp(-.5*z*z)*step)));}
+  }
+  distribChart=new Chart($('distribChart').getContext('2d'),{
+    type,data:{labels,datasets:[{label:col,data,backgroundColor:'rgba(42,92,69,.65)',borderColor:'rgba(42,92,69,1)',borderWidth:1.5,borderRadius:type==='bar'?4:0,tension:.4,fill:type==='line',pointRadius:type==='line'?3:0}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:10},maxRotation:45,autoSkip:true,maxTicksLimit:12}},y:{ticks:{font:{size:10}},beginAtZero:true}}}
+  });
+}
+
+function renderCorr(){
+  if(!G)return;const types=G.analyse.types_colonnes;const apercu=G.collecte.apercu;
+  const numCols=Object.keys(types).filter(c=>types[c].includes('int')||types[c].includes('float'));
+  const panel=$('corrPanel');
+  if(numCols.length<2){panel.innerHTML='<div class="empty">Au moins 2 colonnes numériques requises</div>';return;}
+  function corr(a,b){
+    const p=apercu.map(r=>[r[a],r[b]]).filter(([x,y])=>x!=null&&y!=null);if(p.length<3)return 0;
+    const mx=p.reduce((s,[x])=>s+x,0)/p.length,my=p.reduce((s,[,y])=>s+y,0)/p.length;
+    const num=p.reduce((s,[x,y])=>s+(x-mx)*(y-my),0);
+    const dx=Math.sqrt(p.reduce((s,[x])=>s+(x-mx)**2,0)),dy=Math.sqrt(p.reduce((s,[,y])=>s+(y-my)**2,0));
+    return(dx&&dy)?num/(dx*dy):0;
+  }
+  function cc(v){const a=Math.abs(v);return v>=0?'rgba(42,92,69,'+(0.12+a*.8)+')':'rgba(192,57,43,'+(0.12+a*.8)+')';}
+  let html='<div class="corr-scroll"><table class="corr-table"><thead><tr><th></th>'+numCols.map(c=>'<th>'+(c.length>12?c.slice(0,11)+'…':c)+'</th>').join('')+'</tr></thead><tbody>';
+  numCols.forEach(r=>{
+    html+='<tr><th>'+(r.length>12?r.slice(0,11)+'…':r)+'</th>';
+    numCols.forEach(c=>{const v=r===c?1:corr(r,c);html+='<td style="background:'+cc(v)+';color:'+(Math.abs(v)>.5?'#fff':'var(--text)')+'">'+v.toFixed(2)+'</td>';});
+    html+='</tr>';
+  });
+  panel.innerHTML=html+'</tbody></table></div><p style="font-size:10px;color:var(--text3);margin-top:8px">Calculé sur l\'aperçu (10 premières lignes). Utilisez /analyse/exploratoire pour la corrélation complète.</p>';
+}
+
+// --- CORRECTION ---
+function renderDiagnostic(){
+  if(!G||!G.diagnostic){$('diagBody').innerHTML='<div class="empty">Aucun diagnostic</div>';return;}
+  $('corrContent').style.display='block';$('corrEmpty').style.display='none';
+  const{diagnostic}=G;
+  const nbMiss=Object.keys(diagnostic.manquantes).length;
+  const nbAb=Object.keys(diagnostic.aberrantes).length;
+  const nbDup=diagnostic.doublons;
+  let html='<div class="meta-grid" style="margin-bottom:1.25rem">';
+  html+='<div class="meta-card"><div class="meta-val '+(nbDup>0?'warn':'ok')+'">'+nbDup+'</div><div class="meta-lbl">Doublons</div></div>';
+  html+='<div class="meta-card"><div class="meta-val '+(nbMiss>0?'warn':'ok')+'">'+nbMiss+'</div><div class="meta-lbl">Cols. manquants</div></div>';
+  html+='<div class="meta-card"><div class="meta-val '+(nbAb>0?'warn':'ok')+'">'+nbAb+'</div><div class="meta-lbl">Cols. aberrants</div></div>';
+  html+='<div class="meta-card"><div class="meta-val '+(nbMiss===0&&nbAb===0&&nbDup===0?'ok':'warn')+'">'+(nbMiss===0&&nbAb===0&&nbDup===0?'OK':'A corriger')+'</div><div class="meta-lbl">Statut global</div></div>';
+  html+='</div>';
+
+  if(nbMiss>0){
+    html+='<div class="diag-section"><h3>Valeurs manquantes</h3>';
+    for(const[col,info]of Object.entries(diagnostic.manquantes)){
+      const cls=info.taux_pct>=60?'danger':info.taux_pct>=30?'warn':'info';
+      html+='<div class="diag-card '+cls+'">';
+      html+='<div><div class="diag-label">Colonne</div><div class="diag-value" style="font-weight:600">'+col+'</div></div>';
+      html+='<div><div class="diag-label">Manquants</div><div class="diag-value">'+info.n_manquantes+' ('+info.taux_pct+'%)</div></div>';
+      html+='<div><div class="diag-label">Type de donnée</div><div class="diag-value">'+info.type+'</div></div>';
+      html+='<div><div class="diag-label">Technique recommandée</div><div style="margin-top:3px"><span class="tech-badge">'+info.technique+'</span></div></div>';
+      html+='<div class="diag-justif">'+info.justification+'</div></div>';
+    }
+    html+='</div>';
+  }
+
+  if(nbAb>0){
+    html+='<div class="diag-section"><h3>Valeurs aberrantes (outliers)</h3>';
+    for(const[col,info]of Object.entries(diagnostic.aberrantes)){
+      const cls=info.taux_pct>=10?'danger':'warn';
+      html+='<div class="diag-card '+cls+'">';
+      html+='<div><div class="diag-label">Colonne</div><div class="diag-value" style="font-weight:600">'+col+'</div></div>';
+      html+='<div><div class="diag-label">Outliers IQR / Z-score</div><div class="diag-value">'+info.n_outliers_iqr+' / '+info.n_outliers_zscore+'</div></div>';
+      html+='<div><div class="diag-label">Bornes IQR normales</div><div class="diag-value">['+info.borne_basse.toFixed(2)+' — '+info.borne_haute.toFixed(2)+']</div></div>';
+      html+='<div><div class="diag-label">Asymétrie (skewness)</div><div class="diag-value">'+info.skewness+'</div></div>';
+      html+='<div><div class="diag-label">Technique recommandée</div><div style="margin-top:3px"><span class="tech-badge">'+info.technique+'</span></div></div>';
+      html+='<div class="diag-justif">'+info.justification+'</div></div>';
+    }
+    html+='</div>';
+  }
+
+  if(nbMiss===0&&nbAb===0&&nbDup===0)html='<div class="empty" style="color:var(--ok)">Aucun problème détecté — données propres</div>';
+  $('diagBody').innerHTML=html;
+}
+
+async function appliquerCorrection(){
+  if(!currentFile){showStatus('Importez un fichier d\'abord','err','corrStatus');return;}
+  showStatus('Application des corrections…','loading','corrStatus');
+  $('journalWrap').style.display='none';$('btnDl').style.display='none';
+  try{
+    const fd=new FormData();fd.append('file',currentFile);
+    const r=await fetch(API+'/nettoyage/corriger',{method:'POST',body:fd});
+    if(!r.ok){const e=await r.json();throw new Error(e.detail||r.statusText);}
+    const data=await r.json();
+    showStatus(data.resume.nb_actions+' correction(s) — '+data.resume.lignes_finales+' lignes x '+data.resume.colonnes_finales+' colonnes','ok','corrStatus');
+    renderJournal(data.journal);
+    renderPreview(data.apercu_corrige,'previewCorrige');
+    $('journalWrap').style.display='block';$('btnDl').style.display='inline-flex';
+  }catch(err){showStatus('Erreur : '+err.message,'err','corrStatus');}
+}
+
+function renderJournal(journal){
+  if(!journal.length){$('journalTable').innerHTML='<tr><td class="empty">Aucune action</td></tr>';return;}
+  let html='<thead><tr><th>Colonne</th><th>Problème détecté</th><th>Technique appliquée</th><th>Impact</th></tr></thead><tbody>';
+  journal.forEach(j=>{
+    html+='<tr><td style="font-family:var(--mono);font-size:11px;font-weight:500">'+j.colonne+'</td><td>'+j.probleme+'</td>';
+    html+='<td><span class="tech-badge">'+j.technique+'</span><div style="font-size:10px;color:var(--text2);margin-top:3px;font-style:italic">'+j.detail+'</div></td>';
+    html+='<td><span class="impact-badge">'+j.impact+'</span></td></tr>';
+  });
+  $('journalTable').innerHTML=html+'</tbody>';
+}
+
+async function telechargerCSV(){
+  if(!currentFile)return;
+  const fd=new FormData();fd.append('file',currentFile);
+  const r=await fetch(API+'/nettoyage/telecharger',{method:'POST',body:fd});
+  if(!r.ok)return;
+  const blob=await r.blob();const base=currentFile.name.replace(/\.[^.]+$/,'');
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=base+'_corrige.csv';a.click();
+}
+
+// --- RAPPORT ---
+function selectRapport(type){
+  selectedRapport=type;
+  document.querySelectorAll('.rapport-card').forEach(c=>c.classList.remove('selected'));
+  $('rcard-'+type).classList.add('selected');
+}
+
+async function genererRapport(){
+  if(!currentFile)return;
+  const btn=$('btnRapport');btn.disabled=true;
+  const titre=$('rapportTitre').value||"Rapport d'Analyse";
+  btn.textContent='Génération en cours…';
+  $('rapportResult').style.display='none';
+  try{
+    const fd=new FormData();fd.append('file',currentFile);
+    const r=await fetch(API+'/visualisation/rapport?titre_rapport='+encodeURIComponent(titre),{method:'POST',body:fd});
+    if(!r.ok){const e=await r.json();throw new Error(e.detail||r.statusText);}
+    const blob=await r.blob();
+    const base=currentFile.name.replace(/\.[^.]+$/,'');const fn=base+'_rapport.pdf';
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;a.click();
+    $('rapportResult').style.display='block';
+    $('rapportResultInfo').textContent=fn+' — '+Math.round(blob.size/1024)+' KB téléchargé';
+  }catch(err){showStatus('Erreur rapport : '+err.message,'err');}
+  finally{btn.disabled=false;btn.textContent='Générer et télécharger le rapport PDF';}
+}
+</script>
+</body>
+</html>

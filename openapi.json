@@ -1,0 +1,229 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "API Data Analyste",
+    "description": "Pipeline complet : collecte (fichier/API), nettoyage, analyse exploratoire, modélisation et visualisation.",
+    "version": "2.0.0"
+  },
+  "tags": [
+    { "name": "Infos",        "description": "État et documentation de l'API." },
+    { "name": "Collecte",     "description": "Chargement de données depuis un fichier ou une API externe." },
+    { "name": "Nettoyage",    "description": "Nettoyage et préparation des données." },
+    { "name": "Analyse",      "description": "Analyse exploratoire et modélisation prédictive." },
+    { "name": "Visualisation","description": "Génération de graphiques interactifs et rapports PDF." }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": ["Infos"],
+        "summary": "Vérification de l'état de l'API",
+        "operationId": "health_check",
+        "responses": {
+          "200": { "description": "API opérationnelle" }
+        }
+      }
+    },
+    "/collecte/fichier": {
+      "post": {
+        "tags": ["Collecte"],
+        "summary": "Collecte depuis un fichier CSV/Excel",
+        "operationId": "collecte_fichier",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": { "type": "string", "format": "binary" }
+                },
+                "required": ["file"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Aperçu des données chargées (JSON)" },
+          "400": { "description": "Format de fichier non supporté" },
+          "500": { "description": "Erreur de lecture" }
+        }
+      }
+    },
+    "/collecte/api": {
+      "post": {
+        "tags": ["Collecte"],
+        "summary": "Collecte depuis une API externe",
+        "operationId": "collecte_api",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "url":     { "type": "string", "example": "https://api.exemple.com/data" },
+                  "params":  { "type": "object", "example": { "limit": 100 } },
+                  "headers": { "type": "object", "example": { "Authorization": "Bearer TOKEN" } }
+                },
+                "required": ["url"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Aperçu des données reçues (JSON)" },
+          "400": { "description": "Format de réponse non supporté" },
+          "502": { "description": "API externe injoignable" }
+        }
+      }
+    },
+    "/nettoyage": {
+      "post": {
+        "tags": ["Nettoyage"],
+        "summary": "Nettoie un fichier CSV/Excel",
+        "operationId": "nettoyage",
+        "parameters": [
+          {
+            "name": "colonnes_a_supprimer",
+            "in": "query",
+            "schema": { "type": "string" },
+            "description": "Colonnes à supprimer, séparées par des virgules. Ex: col1,col2"
+          },
+          {
+            "name": "colonnes_a_conserver",
+            "in": "query",
+            "schema": { "type": "string" },
+            "description": "Colonnes à conserver, séparées par des virgules."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": { "file": { "type": "string", "format": "binary" } },
+                "required": ["file"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Fichier CSV nettoyé (téléchargement)" }
+        }
+      }
+    },
+    "/analyse/exploratoire": {
+      "post": {
+        "tags": ["Analyse"],
+        "summary": "Analyse exploratoire d'un dataset",
+        "operationId": "analyse_exploratoire",
+        "parameters": [
+          {
+            "name": "colonne_cible",
+            "in": "query",
+            "schema": { "type": "string" },
+            "description": "Colonne pour laquelle générer des graphiques."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": { "file": { "type": "string", "format": "binary" } },
+                "required": ["file"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Statistiques, types, NaN et chemins des graphiques" }
+        }
+      }
+    },
+    "/analyse/modelisation": {
+      "post": {
+        "tags": ["Analyse"],
+        "summary": "Entraîne une régression linéaire",
+        "operationId": "analyse_modelisation",
+        "parameters": [
+          { "name": "colonne_cible",    "in": "query", "required": true,  "schema": { "type": "string" } },
+          { "name": "colonnes_features","in": "query", "required": true,  "schema": { "type": "string" }, "description": "Séparées par des virgules." },
+          { "name": "test_size",        "in": "query", "required": false, "schema": { "type": "number", "default": 0.2 } },
+          { "name": "normaliser",       "in": "query", "required": false, "schema": { "type": "boolean", "default": true } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": { "file": { "type": "string", "format": "binary" } },
+                "required": ["file"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Coefficients, intercept, R², MAE, RMSE" },
+          "400": { "description": "Colonnes manquantes ou données insuffisantes" }
+        }
+      }
+    },
+    "/visualisation/graphique": {
+      "post": {
+        "tags": ["Visualisation"],
+        "summary": "Génère un graphique interactif Plotly (HTML)",
+        "operationId": "visualisation_graphique",
+        "parameters": [
+          { "name": "graph_type", "in": "query", "schema": { "type": "string", "default": "histogram", "enum": ["line","bar","scatter","histogram","box","heatmap"] } },
+          { "name": "x",         "in": "query", "schema": { "type": "string" } },
+          { "name": "y",         "in": "query", "schema": { "type": "string" } },
+          { "name": "titre",     "in": "query", "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": { "file": { "type": "string", "format": "binary" } },
+                "required": ["file"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Fichier HTML Plotly interactif (téléchargement)" }
+        }
+      }
+    },
+    "/visualisation/rapport": {
+      "post": {
+        "tags": ["Visualisation"],
+        "summary": "Génère un rapport PDF multi-pages",
+        "operationId": "visualisation_rapport",
+        "parameters": [
+          { "name": "titre_rapport", "in": "query", "schema": { "type": "string", "default": "Rapport d'Analyse" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": { "file": { "type": "string", "format": "binary" } },
+                "required": ["file"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Rapport PDF téléchargeable" }
+        }
+      }
+    }
+  }
+}
